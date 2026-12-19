@@ -24,8 +24,11 @@
 }
 
 .mode-card span {
-  font-size: 0.85rem;
+  font-size: clamp(0.68rem, 2.2vw, 0.85rem);
   color: #4d4468;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.35;
 }
 
 .mode-card.personal {
