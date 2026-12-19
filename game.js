@@ -327,7 +327,7 @@ function rankRow(row, index, isFastest) {
     badge.textContent = '⚡ 가장 빠름';
     left.append(badge);
   }
-  dots.className = 'progress-dots';
+  dots.className = 'rank-time';
   dots.textContent = formatTime(row.time_ms);
   left.append(dots);
   score.textContent = row.total + '점';
