@@ -10,6 +10,7 @@
   const KEY_ROOM = 'sign_pang_team_room_v1';
   const KEY_NICK = 'sign_pang_team_nick_v1';
   const KEY_REGION = 'sign_pang_team_region_v1';
+  const KEY_TEAM_HISTORY = 'sign_pang_team_history_v1';
   const MAX_MEMBERS = 4;
   const STAGE_SECONDS = 60;
 
@@ -214,7 +215,6 @@
       el('p', { class: 'team-title', text: state.title || '팀전' }),
       el('p', { class: 'play-stage', id: 'play-stage', text: '' }),
       el('p', { class: 'play-clock', id: 'play-clock', text: '' }),
-      el('p', { class: 'storage-note', text: '지금은 단계 시간과 넘어가기만 확인해요. 점수는 0점으로 넘어가며, 게임 화면은 4단계에서 연결돼요.' }),
       el('ul', { class: 'record-list team-members' }, members.map((member) => el('li', {}, [
         el('strong', { text: member.nickname }),
         member.is_me ? el('span', { class: 'team-tag me', text: '나' }) : null,
@@ -225,8 +225,56 @@
     updateClock();
   }
 
+  // ---------- 팀전 기록 (이 기기에 저장, '내 기록' 화면에서 봅니다) ----------
+  function readHistory() {
+    try {
+      const value = JSON.parse(read(KEY_TEAM_HISTORY) || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  // 경기가 끝나면 내 점수와 팀 평균을 한 번만 저장합니다.
+  function saveTeamResult(state) {
+    const members = state.members || [];
+    const me = members.find((member) => member.is_me);
+    if (!me) return;
+    const byStage = [1, 2, 3, 4, 5].map((stage) => {
+      const found = (me.scores || []).find((row) => row.stage === stage);
+      return found ? found.score : 0;
+    });
+    const total = byStage.reduce((sum, value) => sum + value, 0);
+    const teamSum = members.reduce((acc, member) => acc + (member.scores || []).reduce((a, row) => a + (row.score || 0), 0), 0);
+    const avg = members.length ? Math.round(teamSum / members.length) : 0;
+
+    const key = state.code + ':' + total + ':' + avg;
+    const history = readHistory();
+    if (history.some((item) => item.key === key)) return;
+    history.unshift({
+      key, at: Date.now(), title: state.title || '팀전', region: state.region || '',
+      byStage, total, avg, count: members.length,
+    });
+    write(KEY_TEAM_HISTORY, JSON.stringify(history.slice(0, 30)));
+  }
+
+  function renderTeamHistory() {
+    const list = document.getElementById('team-history');
+    if (!list) return;
+    const history = readHistory();
+    if (!history.length) {
+      list.replaceChildren(el('li', {}, [el('span', { text: '아직 팀전 기록이 없어요.' })]));
+      return;
+    }
+    list.replaceChildren(...history.map((item) => el('li', {}, [
+      el('strong', { text: item.title + ' · 내 ' + item.total + '점' }),
+      el('span', { text: new Date(item.at).toLocaleDateString('ko-KR') + ' · 팀 평균 ' + item.avg + '점 · ' + item.count + '명 · ' + item.byStage.join(' / ') }),
+    ])));
+  }
+
   // ---------- 경기 끝: 개인별 단계 점수, 팀 평균, 지역 순위 ----------
   function renderFinished(state) {
+    saveTeamResult(state);
     const members = state.members || [];
     const rows = members.map((member) => {
       const byStage = [1, 2, 3, 4, 5].map((stage) => {
@@ -255,6 +303,7 @@
       state.region ? el('p', { class: 'storage-note', text: '지역 순위 (' + state.region + ')' }) : null,
       state.region ? el('div', { id: 'team-rank', class: 'room-list' }, [el('p', { class: 'storage-note', text: '순위를 불러오는 중...' })]) : null,
       el('p', { class: 'storage-note', text: '이 방은 끝난 뒤 1시간이 지나면 자동으로 지워져요.' }),
+      state.me_is_host ? el('button', { class: 'primary wide', type: 'button', text: '다시 시작', onclick: restartRoom }) : null,
       state.me_is_host ? el('button', { class: 'quiet wide', type: 'button', text: '방 닫기 (방장)', onclick: closeRoom }) : null,
       el('button', { class: 'quiet wide', type: 'button', text: '방 나가기', onclick: leaveRoom }),
       noticeNode(),
@@ -422,6 +471,13 @@
     });
   }
 
+  // 방장: 끝난 방을 대기실로 되돌립니다. 팀원은 그대로 있고, 방장이 다시 시작을 누르면 됩니다.
+  function restartRoom() {
+    return run(async () => {
+      applyState(await rpc('room_restart', { p_code: roomCode, p_member_key: memberKey }));
+    });
+  }
+
   function closeRoom() {
     if (!window.confirm('방을 닫을까요? 모든 팀원이 나가게 되고 점수도 지워져요.')) return;
     return run(async () => {
@@ -546,6 +602,49 @@
   }
 
   document.getElementById('team-btn').addEventListener('click', openTeam);
+
+  // 순위 화면: 끝난 팀전을 모든 지역에서 모아 팀 평균 순서로 보여 줍니다.
+  async function refreshTeamRankAll() {
+    const box = document.getElementById('team-rank-all');
+    if (!box) return;
+    try {
+      const rows = await rpc('room_results', { p_region: null });
+      if (!rows.length) {
+        box.replaceChildren(el('p', { class: 'storage-note', text: '아직 끝난 팀전이 없어요.' }));
+        return;
+      }
+      const rankOf = (avg) => 1 + rows.filter((row) => row.avg > avg).length;
+      const tieOf = (avg) => rows.filter((row) => row.avg === avg).length;
+      box.replaceChildren(...rows.map((row) => {
+        const rank = rankOf(row.avg);
+        const tie = tieOf(row.avg) > 1;
+        return el('div', { class: 'room-card team-rank-row' }, [
+          el('strong', { text: (rank === 1 && !tie ? '🏆 ' : '') + rank + '위' + (tie ? ' (공동)' : '') + ' · ' + row.title }),
+          el('span', { text: '팀 평균 ' + row.avg + '점 · ' + row.count + '명' }),
+        ]);
+      }));
+    } catch (error) {
+      // 다음 확인 때 다시 시도합니다.
+    }
+  }
+
+  const rankScreen = document.getElementById('rank');
+  if (rankScreen) {
+    new MutationObserver(() => {
+      if (!rankScreen.hidden) refreshTeamRankAll();
+    }).observe(rankScreen, { attributes: true, attributeFilter: ['hidden'] });
+    setInterval(() => {
+      if (!rankScreen.hidden) refreshTeamRankAll();
+    }, 5000);
+  }
+
+  // '내 기록' 화면이 열릴 때 팀전 기록을 보여 줍니다.
+  const recordsScreen = document.getElementById('records');
+  if (recordsScreen) {
+    new MutationObserver(() => {
+      if (!recordsScreen.hidden) renderTeamHistory();
+    }).observe(recordsScreen, { attributes: true, attributeFilter: ['hidden'] });
+  }
   setInterval(refresh, 1000);
   setInterval(updateClock, 200);
 })();
