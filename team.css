@@ -1,6 +1,39 @@
 /* 팀전 화면 (2단계) */
-#team-btn {
-  margin-top: 10px;
+.mode-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.mode-card {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 16px 8px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px rgba(91, 63, 180, 0.18);
+  font: inherit;
+  color: #3b2a6b;
+  cursor: pointer;
+}
+
+.mode-card strong {
+  font-size: 1.4rem;
+}
+
+.mode-card span {
+  font-size: 0.85rem;
+  color: #4d4468;
+}
+
+.mode-card.personal {
+  background: linear-gradient(135deg, #ffe7a8, #ffd0e6);
+}
+
+.mode-card.team {
+  background: linear-gradient(135deg, #cdeeff, #dcd0ff);
 }
 
 #team-body {
@@ -129,4 +162,26 @@
 .team-rank-row.mine {
   border-color: #5b3fb4;
   background: #f1ebff;
+}
+
+/* 메인 보라색 배경 위에서도 글씨가 보이도록 강제 지정 */
+.hero-copy .mode-card {
+  color: #3b2a6b !important;
+  opacity: 1;
+}
+
+.hero-copy .mode-card strong {
+  color: #2b1d5a !important;
+}
+
+.hero-copy .mode-card span {
+  color: #4d4468 !important;
+}
+
+.hero-copy .mode-card.personal {
+  background: linear-gradient(135deg, #ffe7a8, #ffd0e6) !important;
+}
+
+.hero-copy .mode-card.team {
+  background: linear-gradient(135deg, #cdeeff, #dcd0ff) !important;
 }
