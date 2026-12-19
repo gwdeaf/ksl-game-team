@@ -20,8 +20,21 @@ const GOAL = 10;
 const PRAISE = ['잘했어요!', '대단해요!', '척척박사!', '최고예요!', '멋져요!', '정말 잘 찾았어요!'];
 const RETRY = ['괜찮아요, 다시 찾아봐요!', '거의 다 왔어요!', '천천히 찾아봐요!', '한 번 더 해볼까요?'];
 
+// 팀전은 방마다 같은 문제 순서가 필요해서, 문제를 만들 때만 seed 기반 난수를 씁니다.
+let rng = Math.random;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function pick(list) {
-  return list[Math.floor(Math.random() * list.length)];
+  return list[Math.floor(rng() * list.length)];
 }
 
 // 연속 정답 배수: 3연속 ×1.2, 5연속 이상 ×1.5
@@ -329,7 +342,7 @@ function openProfiles(starting = false) {
   $('profile-dialog').showModal();
 }
 
-const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const randInt = (a, b) => a + Math.floor(rng() * (b - a + 1));
 
 function shuffle(array) {
   for (let i = array.length - 1; i > 0; i--) {
@@ -351,7 +364,7 @@ function mathQuestion(add) {
 }
 
 function sequenceQuestion() {
-  const step = Math.random() < .5 ? 1 : -1;
+  const step = rng() < .5 ? 1 : -1;
   const first = step === 1 ? randInt(0, 8) : randInt(2, 10);
   return { answer: first + 2 * step, prompt: first + ' → ' + (first + step) + ' → ?', label: '다음 숫자를 터뜨리세요' };
 }
@@ -411,6 +424,8 @@ function begin(stage) {
   records.players['player:' + run.player] = player;
   writeStore(records);
   $('game-stage').textContent = stageLabel(stage);
+  $('game-home').textContent = '단계 선택';
+  $('game-retry').hidden = false;
   $('field').style.borderColor = STAGES[stage].color;
   $('feedback').textContent = '정답 풍선을 터치하세요!';
   $('game-time').textContent = '⏱ 0.0초';
@@ -422,6 +437,53 @@ function begin(stage) {
   lastFrame = performance.now();
   frameId = requestAnimationFrame(frame);
 }
+
+// 팀전: 방의 문제 순서(seed)로 한 단계를 시작합니다. msLeft 가 지나면 자동으로 끝납니다.
+function beginTeam(seed, stage, msLeft, onDone) {
+  cancelAnimationFrame(frameId);
+  clearBalloons();
+  $('effects').replaceChildren();
+  const saved = rng;
+  rng = mulberry32(seed * 10 + stage);
+  const questions = makeQuestions(STAGES[stage]);
+  rng = saved;
+  run = {
+    team: true, onDone, stage, questions,
+    id: 'team', player: '', hintsUsed: 0, shownPrompt: '',
+    items: [], nextNumbers: [], nextEdges: [], balloonCount: 0, delay: 0,
+    score: 0, solved: 0, lives: MAX_LIVES, phase: 'playing', paused: false, countdown: 0,
+    combo: 0, bestCombo: 0, playMs: 0, endMs: Date.now() + msLeft,
+  };
+  $('game-stage').textContent = stageLabel(stage);
+  $('game-home').textContent = '팀 화면';
+  $('game-retry').hidden = true;
+  $('field').style.borderColor = STAGES[stage].color;
+  $('feedback').textContent = '정답 풍선을 터치하세요!';
+  $('game-time').textContent = '⏱ 0.0초';
+  resetTargetFlash();
+  updateTarget();
+  updateHud();
+  show('game');
+  renderOverlay();
+  lastFrame = performance.now();
+  frameId = requestAnimationFrame(frame);
+}
+
+// 팀전 단계를 끝내고 팀 화면으로 돌아갑니다. 지금까지의 점수를 team.js 로 넘깁니다.
+function endTeam() {
+  if (!run || !run.team || run.phase === 'finished') return;
+  run.phase = 'finished';
+  resetTargetFlash();
+  cancelAnimationFrame(frameId);
+  clearBalloons();
+  const { onDone, score, solved } = run;
+  run = null;
+  $('game-home').textContent = '단계 선택';
+  $('game-retry').hidden = false;
+  show('team');
+  onDone(score, solved);
+}
+window.pangTeamStart = beginTeam;
 
 function updateTarget() {
   const question = run.questions[run.solved];
@@ -601,8 +663,8 @@ function burst(item, correct, label) {
 
 function pop(item) {
   if (!run || run.phase !== 'playing' || run.paused || !run.items.includes(item)) return;
-  const records = readStore();
-  if (getPlayer(records, run.player).challenge?.attemptId !== run.id) {
+  const records = run.team ? null : readStore();
+  if (!run.team && getPlayer(records, run.player).challenge?.attemptId !== run.id) {
     returnToHome();
     return;
   }
@@ -653,10 +715,11 @@ function pop(item) {
     }
   }
   updateHud();
-  checkpoint('interrupted', records);
+  if (!run.team) checkpoint('interrupted', records);
 }
 
 function finish(passed, records) {
+  if (run.team) return endTeam();
   run.phase = 'finished';
   resetTargetFlash();
   cancelAnimationFrame(frameId);
@@ -741,6 +804,10 @@ function frame(now) {
       }
       renderOverlay();
     } else {
+      if (run.team && Date.now() >= run.endMs) {
+        endTeam();
+        return;
+      }
       run.playMs += elapsed * 1000;
       $('game-time').textContent = '⏱ ' + (run.playMs / 1000).toFixed(1) + '초';
       moveBalloons(elapsed);
@@ -761,8 +828,8 @@ function askToLeave(action) {
   leaveAction = action;
   resumeAfterDialog = !run.paused;
   pause(true);
-  $('leave-title').textContent = action === 'home' ? '단계 선택으로 돌아갈까요?' : '이 단계를 다시 시작할까요?';
-  $('leave-detail').textContent = '현재 단계는 처음부터 시작하고, 남은 하트 ' + run.lives + '개는 이어서 써요.';
+  $('leave-title').textContent = run.team ? '팀 화면으로 돌아갈까요?' : action === 'home' ? '단계 선택으로 돌아갈까요?' : '이 단계를 다시 시작할까요?';
+  $('leave-detail').textContent = run.team ? '지금까지의 점수로 이 단계를 끝내요.' : '현재 단계는 처음부터 시작하고, 남은 하트 ' + run.lives + '개는 이어서 써요.';
   $('leave-confirm').textContent = action === 'home' ? '나가기' : '다시 시작';
   const dialog = $('leave-dialog');
   dialog.returnValue = 'cancel';
@@ -779,6 +846,10 @@ function returnToHome() {
 $('leave-dialog').addEventListener('close', event => {
   if (event.currentTarget.returnValue !== 'confirm') {
     if (resumeAfterDialog && !document.hidden) pause(false);
+    return;
+  }
+  if (run && run.team) {
+    endTeam();
     return;
   }
   checkpoint('interrupted');
