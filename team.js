@@ -609,6 +609,24 @@
   const TEAM_RANK_PREVIEW = 5;
   const TEAM_RANK_LIMIT = 20;
 
+  // 팀 시상대: 1위는 가운데, 2위는 왼쪽, 3위는 오른쪽
+  function renderTeamPodium(top3) {
+    const podium = document.getElementById('team-podium');
+    if (!podium) return;
+    if (!top3.length) {
+      podium.replaceChildren();
+      podium.hidden = true;
+      return;
+    }
+    const slot = (row, place) => el('div', { class: 'podium-slot place-' + place }, [
+      el('p', { class: 'podium-name', text: row.title }),
+      el('p', { class: 'podium-score', text: row.avg + '점' }),
+      el('div', { class: 'podium-block', text: place + '위' }),
+    ]);
+    podium.replaceChildren(...[2, 1, 3].map((place) => (top3[place - 1] ? slot(top3[place - 1], place) : null)).filter(Boolean));
+    podium.hidden = false;
+  }
+
   function drawTeamRank() {
     const box = document.getElementById('team-rank-all');
     const more = document.getElementById('team-rank-more');
@@ -616,7 +634,8 @@
     const rankOf = (avg) => 1 + rows.filter((row) => row.avg > avg).length;
     const tieOf = (avg) => rows.filter((row) => row.avg === avg).length;
     const shown = teamRankShowAll ? rows.slice(0, TEAM_RANK_LIMIT) : rows.slice(0, TEAM_RANK_PREVIEW);
-    box.replaceChildren(...shown.map((row) => {
+    renderTeamPodium(rows.slice(0, 3));
+    box.replaceChildren(...shown.slice(3).map((row) => {
       const rank = rankOf(row.avg);
       const tie = tieOf(row.avg) > 1;
       return el('div', { class: 'room-card team-rank-row' }, [
@@ -636,6 +655,7 @@
       if (!rows.length) {
         box.replaceChildren(el('p', { class: 'storage-note', text: '아직 끝난 팀전이 없어요.' }));
         document.getElementById('team-rank-more').hidden = true;
+        renderTeamPodium([]);
         return;
       }
       teamRankRows = rows;
