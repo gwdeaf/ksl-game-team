@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="game.css?v=27">
   <link rel="stylesheet" href="team.css?v=1">
   <script src="ranking.js?v=9" defer></script>
-  <script src="game.js?v=35" defer></script>
-  <script src="team.js?v=9" defer></script>
+  <script src="game.js?v=36" defer></script>
+  <script src="team.js?v=13" defer></script>
 </head>
 <body>
 <main class="app">
@@ -35,8 +35,10 @@
       <div class="hero-copy">
         <h1 tabindex="-1">수어 <span>팡팡!</span></h1>
         <p>정답 수어 풍선을<br class="mobile-break"> 찾아 터뜨려요!</p>
-        <button class="primary" id="start" type="button">게임 시작 <span aria-hidden="true">▶</span></button>
-        <button class="outline" id="team-btn" type="button"><span aria-hidden="true">👥</span> 팀전 (2~4명)</button>
+        <div class="mode-buttons">
+          <button class="mode-card personal" id="start" type="button"><strong>개인전</strong><span id="start-hint">게임 시작</span></button>
+          <button class="mode-card team" id="team-btn" type="button"><strong>👥 팀전</strong><span>2~4명 함께 · 방 만들기</span></button>
+        </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <span class="art-star star-top">✦</span><span class="art-star star-bottom">✧</span><span class="art-dot"></span>
@@ -130,14 +132,20 @@
     <ul class="record-list" id="stage-bests"></ul>
     <h3>최근 플레이 기록</h3>
     <ul class="record-list attempts" id="history"></ul>
+    <h3>팀전 기록</h3>
+    <ul class="record-list" id="team-history"></ul>
   </section>
 
   <section id="rank" class="screen" hidden aria-label="순위">
     <header class="page-top"><button class="quiet" data-home type="button">홈</button><h2 tabindex="-1">순위</h2></header>
     <p class="storage-note">단계별 최고 점수를 모두 더한 점수로 순위를 매겨요.</p>
+    <h3>개인전 순위</h3>
     <p class="storage-note" id="rank-status"></p>
     <ol class="record-list" id="rank-list"></ol>
     <p class="storage-note" id="rank-stats"></p>
+    <h3>팀전 순위</h3>
+    <p class="storage-note">끝난 팀전의 팀 평균 점수 순서예요. 끝난 뒤 1시간 동안 보여요.</p>
+    <div class="room-list" id="team-rank-all"></div>
   </section>
 
   <section id="learn" class="screen" hidden aria-label="수어 숫자 학습">
