@@ -119,9 +119,7 @@
   function renderEntry() {
     const nick = el('input', { id: 'team-nick', maxlength: 12, placeholder: '닉네임', autocomplete: 'off', spellcheck: 'false' });
     nick.value = read(KEY_NICK);
-    const region = el('input', { id: 'team-region', maxlength: 10, placeholder: '예: 춘천, 서울 강남', autocomplete: 'off', spellcheck: 'false' });
-    region.value = read(KEY_REGION);
-    const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '방 이름 (예: 1모둠)', autocomplete: 'off', spellcheck: 'false' });
+    const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '예: 춘천-1팀', autocomplete: 'off', spellcheck: 'false' });
     const code = el('input', { id: 'team-code', maxlength: 4, inputmode: 'numeric', placeholder: '방 번호 4자리', autocomplete: 'off' });
     const list = el('div', { id: 'room-list', class: 'room-list' });
     listSignature = '';
@@ -130,9 +128,7 @@
       el('p', { class: 'storage-note', text: '2~4명이 각자 휴대폰으로 함께 해요.' }),
       el('label', { for: 'team-nick', text: '내 닉네임' }),
       nick,
-      el('label', { for: 'team-region', text: '지역 (필수)' }),
-      region,
-      el('label', { for: 'team-title', text: '방 만들기' }),
+      el('label', { for: 'team-title', text: '방 이름 (지역-팀명)' }),
       title,
       el('button', { class: 'primary wide', type: 'button', text: '방 만들기 (내가 방장)', onclick: createRoom }),
       el('label', { text: '대기 중인 방 (눌러서 들어가기)' }),
@@ -147,7 +143,7 @@
 
   function roomButton(room) {
     return el('button', { class: 'outline wide room-card', type: 'button', onclick: () => joinByCode(room.code) }, [
-      el('strong', { text: (room.region ? '[' + room.region + '] ' : '') + room.title }),
+      el('strong', { text: room.title }),
       el('span', { text: room.host + '님 · ' + room.count + ' / ' + MAX_MEMBERS + '명' }),
     ]);
   }
@@ -174,7 +170,7 @@
   function renderRoom(state) {
     const members = state.members || [];
     const children = [
-      el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
+      el('p', { class: 'team-title', text: state.title || '팀전' }),
       el('p', { class: 'storage-note', text: '방 번호' }),
       el('p', { class: 'team-code', text: state.code }),
       el('p', { class: 'storage-note', text: members.length + ' / ' + MAX_MEMBERS + '명 입장' }),
@@ -215,7 +211,7 @@
   function renderPlaying(state) {
     const members = state.members || [];
     body.replaceChildren(...[
-      el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
+      el('p', { class: 'team-title', text: state.title || '팀전' }),
       el('p', { class: 'play-stage', id: 'play-stage', text: '' }),
       el('p', { class: 'play-clock', id: 'play-clock', text: '' }),
       el('p', { class: 'storage-note', text: '지금은 단계 시간과 넘어가기만 확인해요. 점수는 0점으로 넘어가며, 게임 화면은 4단계에서 연결돼요.' }),
@@ -252,7 +248,7 @@
     ]);
 
     body.replaceChildren(...[
-      el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
+      el('p', { class: 'team-title', text: state.title || '팀전' }),
       el('p', { class: 'play-stage', text: '경기가 끝났어요' }),
       el('p', { class: 'result-avg', text: '팀 점수(평균) ' + average + '점' }),
       table,
@@ -364,16 +360,18 @@
   function createRoom() {
     const nick = currentNick();
     if (!nick) return askNick();
+
+    // "지역-팀명" 형식입니다. 예: 춘천-1팀 → 지역은 "춘천"
     const titleInput = document.getElementById('team-title');
     const title = titleInput ? titleInput.value.trim() : '';
-    const regionInput = document.getElementById('team-region');
-    const region = regionInput ? regionInput.value.trim() : '';
-    if (!region) {
-      notice = ERROR_TEXT.no_region;
+    const dash = title.indexOf('-');
+    const region = dash > 0 ? title.slice(0, dash).trim() : '';
+    const team = dash > 0 ? title.slice(dash + 1).trim() : '';
+    if (!region || !team) {
+      notice = '방 이름은 "지역-팀명"으로 써 주세요. (예: 춘천-1팀)';
       render();
       return;
     }
-    write(KEY_REGION, region);
 
     return run(async () => {
       const code = String(await rpc('room_create', {
