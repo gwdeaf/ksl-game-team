@@ -236,6 +236,24 @@
   font-weight: 700;
 }
 
-.place-1 .podium-block { height: 120px; background: #ffe7a8; font-size: 1.2rem; }
-.place-2 .podium-block { height: 90px; background: #e4e4f0; font-size: 1.05rem; }
-.place-3 .podium-block { height: 70px; background: #ffd6c2; font-size: 1rem; }
+.place-1 .podium-block { height: 130px; background: #ffe7a8; }
+.place-2 .podium-block { height: 105px; background: #e4e4f0; }
+.place-3 .podium-block { height: 90px; background: #ffd6c2; }
+
+.podium-block b {
+  display: block;
+  font-size: 1.1rem;
+}
+
+.podium-block .podium-score,
+.podium-block .podium-time {
+  display: block;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #3b2a6b;
+}
+
+.podium-block .podium-time {
+  color: #4d4468;
+}
