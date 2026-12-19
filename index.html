@@ -19,9 +19,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="game.css?v=27">
-  <link rel="stylesheet" href="team.css?v=7">
+  <link rel="stylesheet" href="team.css?v=10">
   <script src="ranking.js?v=9" defer></script>
-  <script src="game.js?v=40" defer></script>
+  <script src="game.js?v=41" defer></script>
   <script src="team.js?v=18" defer></script>
 </head>
 <body>
@@ -138,15 +138,13 @@
 
   <section id="rank" class="screen" hidden aria-label="순위">
     <header class="page-top"><button class="quiet" data-home type="button">홈</button><h2 tabindex="-1">순위</h2></header>
-    <p class="storage-note">단계별 최고 점수를 모두 더한 점수로 순위를 매겨요.</p>
-    <h3>개인전 순위</h3>
+    <h3>개인전 순위 <small class="rank-note">(단계별 최고 점수를 모두 더한 점수로 순위를 매겨요.)</small></h3>
     <p class="storage-note" id="rank-status"></p>
     <div class="podium" id="rank-podium" hidden></div>
     <ol class="record-list" id="rank-list"></ol>
     <button class="outline wide" id="rank-more" type="button" hidden>전체보기</button>
     <p class="storage-note" id="rank-stats"></p>
-    <h3>팀전 순위</h3>
-    <p class="storage-note">끝난 팀전의 팀 평균 점수 순서예요. 기록은 계속 남아 있어요.</p>
+    <h3>팀전 순위 <small class="rank-note">(팀 평균 점수로 순위를 매겨요.)</small></h3>
     <div class="podium" id="team-podium" hidden></div>
     <div class="room-list" id="team-rank-all"></div>
     <button class="outline wide" id="team-rank-more" type="button" hidden>전체보기</button>
@@ -162,8 +160,8 @@
     <div id="team-body"></div>
   </section>
   <p id="storage-alert" class="storage-alert" role="status" hidden>브라우저에 기록을 저장할 수 없어요. 이 페이지를 닫으면 이번 기록이 사라질 수 있어요.</p>
-  <footer class="site-footer">강원특별자치도수어문화원</footer>
 </main>
+  <footer class="site-footer">강원특별자치도수어문화원</footer>
 
 <dialog id="help-dialog">
   <h2>게임 안내</h2>
