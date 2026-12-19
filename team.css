@@ -189,6 +189,34 @@
   background: linear-gradient(135deg, #cdeeff, #dcd0ff) !important;
 }
 
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+main.app {
+  flex: 1 0 auto;
+}
+
+.site-footer {
+  margin-top: 0;
+  padding: 16px 0 12px;
+}
+
+.rank-note {
+  display: inline;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.record-list small.rank-time {
+  display: inline;
+  margin: 0 0 0 8px;
+  font-size: 0.9rem;
+}
+
 .podium[hidden] {
   display: none;
 }
