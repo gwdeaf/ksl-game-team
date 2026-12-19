@@ -125,7 +125,7 @@
     const list = el('div', { id: 'room-list', class: 'room-list' });
     listSignature = '';
 
-    body.replaceChildren(
+    body.replaceChildren(...[
       el('p', { class: 'storage-note', text: '2~4명이 각자 휴대폰으로 함께 해요.' }),
       el('label', { for: 'team-nick', text: '내 닉네임' }),
       nick,
@@ -138,7 +138,7 @@
       code,
       el('button', { class: 'outline wide', type: 'button', text: '방 번호로 들어가기', onclick: joinByTyped }),
       noticeNode(),
-    );
+    ].filter(Boolean));
     refreshList();
   }
 
@@ -603,7 +603,31 @@
 
   document.getElementById('team-btn').addEventListener('click', openTeam);
 
-  // 순위 화면: 끝난 팀전을 모든 지역에서 모아 팀 평균 순서로 보여 줍니다.
+  // 순위 화면: 끝난 팀전을 모든 지역에서 모아 팀 평균 순서로 보여 줍니다. 처음에는 5팀만, 전체보기로 모두 펼칩니다.
+  let teamRankRows = [];
+  let teamRankShowAll = false;
+  const TEAM_RANK_PREVIEW = 5;
+  const TEAM_RANK_LIMIT = 20;
+
+  function drawTeamRank() {
+    const box = document.getElementById('team-rank-all');
+    const more = document.getElementById('team-rank-more');
+    const rows = teamRankRows;
+    const rankOf = (avg) => 1 + rows.filter((row) => row.avg > avg).length;
+    const tieOf = (avg) => rows.filter((row) => row.avg === avg).length;
+    const shown = teamRankShowAll ? rows.slice(0, TEAM_RANK_LIMIT) : rows.slice(0, TEAM_RANK_PREVIEW);
+    box.replaceChildren(...shown.map((row) => {
+      const rank = rankOf(row.avg);
+      const tie = tieOf(row.avg) > 1;
+      return el('div', { class: 'room-card team-rank-row' }, [
+        el('strong', { text: (rank === 1 && !tie ? '🏆 ' : '') + rank + '위' + (tie ? ' (공동)' : '') + ' · ' + row.title }),
+        el('span', { text: '팀 평균 ' + row.avg + '점 · ' + row.count + '명' }),
+      ]);
+    }));
+    more.hidden = rows.length <= TEAM_RANK_PREVIEW;
+    more.textContent = teamRankShowAll ? '접기' : '20위까지 보기';
+  }
+
   async function refreshTeamRankAll() {
     const box = document.getElementById('team-rank-all');
     if (!box) return;
@@ -611,21 +635,22 @@
       const rows = await rpc('room_results', { p_region: null });
       if (!rows.length) {
         box.replaceChildren(el('p', { class: 'storage-note', text: '아직 끝난 팀전이 없어요.' }));
+        document.getElementById('team-rank-more').hidden = true;
         return;
       }
-      const rankOf = (avg) => 1 + rows.filter((row) => row.avg > avg).length;
-      const tieOf = (avg) => rows.filter((row) => row.avg === avg).length;
-      box.replaceChildren(...rows.map((row) => {
-        const rank = rankOf(row.avg);
-        const tie = tieOf(row.avg) > 1;
-        return el('div', { class: 'room-card team-rank-row' }, [
-          el('strong', { text: (rank === 1 && !tie ? '🏆 ' : '') + rank + '위' + (tie ? ' (공동)' : '') + ' · ' + row.title }),
-          el('span', { text: '팀 평균 ' + row.avg + '점 · ' + row.count + '명' }),
-        ]);
-      }));
+      teamRankRows = rows;
+      drawTeamRank();
     } catch (error) {
       // 다음 확인 때 다시 시도합니다.
     }
+  }
+
+  const teamMore = document.getElementById('team-rank-more');
+  if (teamMore) {
+    teamMore.addEventListener('click', () => {
+      teamRankShowAll = !teamRankShowAll;
+      drawTeamRank();
+    });
   }
 
   const rankScreen = document.getElementById('rank');
