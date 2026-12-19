@@ -606,7 +606,7 @@
   // 순위 화면: 끝난 팀전을 모든 지역에서 모아 팀 평균 순서로 보여 줍니다. 처음에는 5팀만, 전체보기로 모두 펼칩니다.
   let teamRankRows = [];
   let teamRankShowAll = false;
-  const TEAM_RANK_PREVIEW = 5;
+  const TEAM_RANK_PREVIEW = 3;
   const TEAM_RANK_LIMIT = 20;
 
   // 팀 시상대: 1위는 가운데, 2위는 왼쪽, 3위는 오른쪽
@@ -620,8 +620,10 @@
     }
     const slot = (row, place) => el('div', { class: 'podium-slot place-' + place }, [
       el('p', { class: 'podium-name', text: row.title }),
-      el('p', { class: 'podium-score', text: row.avg + '점' }),
-      el('div', { class: 'podium-block', text: place + '위' }),
+      el('div', { class: 'podium-block' }, [
+        el('b', { text: place + '위' }),
+        el('span', { class: 'podium-score', text: row.avg + '점' }),
+      ]),
     ]);
     podium.replaceChildren(...[2, 1, 3].map((place) => (top3[place - 1] ? slot(top3[place - 1], place) : null)).filter(Boolean));
     podium.hidden = false;
