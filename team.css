@@ -77,6 +77,30 @@
   color: #4d4468;
 }
 
+.play-stage {
+  margin: 0;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #4d4468;
+}
+
+.play-clock {
+  margin: 4px 0 8px;
+  text-align: center;
+  font-size: 3.2rem;
+  font-weight: 700;
+  color: #5b3fb4;
+}
+
+.result-avg {
+  margin: 4px 0 8px;
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #5b3fb4;
+}
+
 .team-kick {
   margin-left: auto;
   padding: 2px 8px;
