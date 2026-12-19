@@ -34,8 +34,11 @@
   let notice = '';
   let busy = false;
   let tick = 0;
+  let rankTick = 0;
   let clockOffset = 0;      // 서버 시간 - 이 휴대폰 시간 (밀리초)
-  let finishingStage = 0;   // 이 단계의 넘기기를 이미 보냈는지 확인용
+  let startedStage = 0;     // 이 휴대폰에서 게임을 시작한 단계
+  let reportedStage = 0;    // 점수를 서버에 보낸 단계
+  let lastAdvanceAt = 0;
   const memberKey = loadMemberKey();
 
   // ---------- 저장소 도우미 (저장이 막혀 있어도 게임이 멈추지 않게) ----------
@@ -200,6 +203,9 @@
       children.push(el('p', { class: 'storage-note', text: '방장이 시작할 때까지 기다려 주세요.' }));
     }
 
+    if (state.me_is_host) {
+      children.push(el('button', { class: 'quiet wide', type: 'button', text: '방 닫기 (방장)', onclick: closeRoom }));
+    }
     children.push(el('button', { class: 'quiet wide', type: 'button', text: '방 나가기', onclick: leaveRoom }));
     children.push(noticeNode());
     body.replaceChildren(...children.filter(Boolean));
@@ -223,27 +229,67 @@
     updateClock();
   }
 
-  // ---------- 경기 끝 ----------
+  // ---------- 경기 끝: 개인별 단계 점수, 팀 평균, 지역 순위 ----------
   function renderFinished(state) {
     const members = state.members || [];
-    const totals = members.map((member) => ({
-      name: member.nickname,
-      total: (member.scores || []).reduce((sum, row) => sum + (row.score || 0), 0),
-    }));
-    const sum = totals.reduce((acc, row) => acc + row.total, 0);
-    const average = totals.length ? Math.round(sum / totals.length) : 0;
+    const rows = members.map((member) => {
+      const byStage = [1, 2, 3, 4, 5].map((stage) => {
+        const found = (member.scores || []).find((row) => row.stage === stage);
+        return found ? found.score : 0;
+      });
+      return { name: member.nickname, byStage, total: byStage.reduce((sum, value) => sum + value, 0) };
+    });
+    const sum = rows.reduce((acc, row) => acc + row.total, 0);
+    const average = rows.length ? Math.round(sum / rows.length) : 0;
+
+    const table = el('table', { class: 'team-table' }, [
+      el('thead', {}, [el('tr', {}, ['이름', '1단계', '2단계', '3단계', '4단계', '5단계', '합계'].map((text) => el('th', { text })))]),
+      el('tbody', {}, rows.map((row) => el('tr', {}, [
+        el('td', { text: row.name }),
+        ...row.byStage.map((value) => el('td', { text: String(value) })),
+        el('td', { class: 'sum', text: String(row.total) }),
+      ]))),
+    ]);
 
     body.replaceChildren(...[
       el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
       el('p', { class: 'play-stage', text: '경기가 끝났어요' }),
       el('p', { class: 'result-avg', text: '팀 점수(평균) ' + average + '점' }),
-      el('ul', { class: 'record-list team-members' }, totals.map((row) => el('li', {}, [
-        el('strong', { text: row.name }),
-        el('span', { text: row.total + '점' }),
-      ]))),
+      table,
+      state.region ? el('p', { class: 'storage-note', text: '지역 순위 (' + state.region + ')' }) : null,
+      state.region ? el('div', { id: 'team-rank', class: 'room-list' }, [el('p', { class: 'storage-note', text: '순위를 불러오는 중...' })]) : null,
+      el('p', { class: 'storage-note', text: '이 방은 끝난 뒤 1시간이 지나면 자동으로 지워져요.' }),
+      state.me_is_host ? el('button', { class: 'quiet wide', type: 'button', text: '방 닫기 (방장)', onclick: closeRoom }) : null,
       el('button', { class: 'quiet wide', type: 'button', text: '방 나가기', onclick: leaveRoom }),
       noticeNode(),
     ].filter(Boolean));
+    refreshRank(state);
+  }
+
+  // 같은 지역에서 끝난 방을 점수 순서로 보여 줍니다. 같은 점수는 공동 순위입니다.
+  async function refreshRank(state) {
+    const box = document.getElementById('team-rank');
+    if (!box || !state.region) return;
+    try {
+      const rows = await rpc('room_results', { p_region: state.region });
+      if (!rows.length) {
+        box.replaceChildren(el('p', { class: 'storage-note', text: '아직 끝난 방이 없어요.' }));
+        return;
+      }
+      const rankOf = (avg) => 1 + rows.filter((row) => row.avg > avg).length;
+      const tieOf = (avg) => rows.filter((row) => row.avg === avg).length;
+      box.replaceChildren(...rows.map((row) => {
+        const rank = rankOf(row.avg);
+        const tie = tieOf(row.avg) > 1;
+        const label = (rank === 1 && !tie ? '🏆 우승 ' : rank + '위' + (tie ? ' (공동)' : ' ')) + '';
+        return el('div', { class: 'room-card team-rank-row' + (row.code === state.code ? ' mine' : '') }, [
+          el('strong', { text: label + ' · ' + row.title }),
+          el('span', { text: '팀 평균 ' + row.avg + '점 · ' + row.count + '명' }),
+        ]);
+      }));
+    } catch (error) {
+      // 순위를 못 가져와도 개인 결과는 그대로 보입니다.
+    }
   }
 
   function render() {
@@ -267,6 +313,10 @@
   }
 
   function applyState(state) {
+    if (state.status === 'waiting') {
+      startedStage = 0;
+      reportedStage = 0;
+    }
     lastState = state;
     lastSignature = signatureOf(state);
     render();
@@ -276,7 +326,8 @@
     roomCode = '';
     lastState = null;
     lastSignature = '';
-    finishingStage = 0;
+    startedStage = 0;
+    reportedStage = 0;
     remove(KEY_ROOM);
     notice = message || '';
     render();
@@ -373,6 +424,14 @@
     });
   }
 
+  function closeRoom() {
+    if (!window.confirm('방을 닫을까요? 모든 팀원이 나가게 되고 점수도 지워져요.')) return;
+    return run(async () => {
+      await rpc('room_close', { p_code: roomCode, p_member_key: memberKey });
+      forgetRoom('방을 닫았어요.');
+    });
+  }
+
   function leaveRoom() {
     return run(async () => {
       try {
@@ -383,7 +442,7 @@
     });
   }
 
-  // 0.2초마다 화면의 숫자만 바꿉니다 (카운트다운, 남은 시간).
+  // 0.2초마다 화면의 숫자를 바꾸고, 단계 시간이 되면 게임을 시작하거나 넘깁니다.
   function updateClock() {
     const state = lastState;
     const stageEl = document.getElementById('play-stage');
@@ -399,29 +458,49 @@
       return;
     }
 
-    const remaining = Math.ceil((STAGE_SECONDS * 1000 + t) / 1000);
-    stageEl.textContent = state.stage + '단계 진행 중';
-    if (remaining > 0) {
-      clockEl.textContent = '남은 시간 ' + remaining + '초';
+    const stage = state.stage;
+    const msLeft = STAGE_SECONDS * 1000 + t;
+    stageEl.textContent = stage + '단계 진행 중';
+
+    if (msLeft > 0) {
+      clockEl.textContent = '남은 시간 ' + Math.ceil(msLeft / 1000) + '초';
+      if (startedStage !== stage && window.pangTeamStart && !teamScreen.hidden) {
+        // 게임 화면을 열고, 이 방의 문제 순서로 남은 시간만큼 진행합니다.
+        startedStage = stage;
+        window.pangTeamStart(state.seed, stage - 1, msLeft, (score, solved) => reportStage(stage, score, solved));
+      }
       return;
     }
+
     clockEl.textContent = '단계 마무리 중...';
-    finishStage(state.stage);
+    // 게임 화면이 끝낼 때까지 기다리고, 5초가 지나도 보고가 없으면 0점으로 넘깁니다.
+    if (startedStage === stage && msLeft > -5000) {
+      if (reportedStage === stage) advanceRoom();
+      return;
+    }
+    reportStage(stage, 0, 0);
   }
 
-  // 단계 시간이 끝나면 점수를 보내고 다음 단계로 넘깁니다. (지금은 0점)
-  async function finishStage(stage) {
-    if (finishingStage === stage) return;
-    finishingStage = stage;
+  // 단계 점수를 서버에 보내고, 모두 보냈으면 다음 단계로 넘깁니다.
+  async function reportStage(stage, score, solved) {
+    if (reportedStage === stage) return;
+    reportedStage = stage;
     try {
-      await rpc('room_submit', { p_code: roomCode, p_member_key: memberKey, p_stage: stage, p_score: 0, p_solved: 0 });
+      await rpc('room_submit', { p_code: roomCode, p_member_key: memberKey, p_stage: stage, p_score: score, p_solved: solved });
     } catch (error) {
       // 이미 넘어간 단계라면 실패해도 괜찮습니다.
     }
+    advanceRoom();
+  }
+
+  // 다음 단계로 넘기기를 요청합니다. 서버가 조건을 확인하므로 여러 번 불러도 괜찮습니다.
+  async function advanceRoom() {
+    if (busy || !roomCode || Date.now() - lastAdvanceAt < 2000) return;
+    lastAdvanceAt = Date.now();
     try {
       applyState(await rpc('room_advance', { p_code: roomCode, p_member_key: memberKey }));
     } catch (error) {
-      finishingStage = 0; // 다음 확인 때 다시 시도합니다.
+      // 다음 확인 때 다시 시도합니다.
     }
   }
 
@@ -447,6 +526,7 @@
         forgetRoom('이 기기는 방에 없어요. 방장이 내보냈거나 방을 나간 상태예요.');
         return;
       }
+      if (state.status === 'finished' && ++rankTick % 5 === 0) refreshRank(state);
       const signature = signatureOf(state);
       if (signature !== lastSignature) {
         lastSignature = signature;
