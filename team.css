@@ -106,3 +106,27 @@
   padding: 2px 8px;
   font-size: 0.85rem;
 }
+
+/* 경기 끝 화면 */
+.team-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.team-table th,
+.team-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #e6def5;
+}
+
+.team-table .sum {
+  font-weight: 700;
+  color: #5b3fb4;
+}
+
+.team-rank-row.mine {
+  border-color: #5b3fb4;
+  background: #f1ebff;
+}
