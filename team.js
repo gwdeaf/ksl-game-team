@@ -1,5 +1,5 @@
-// 수어 팡팡 팀전 - 방 이름, 대기 방 목록, 방장의 참가자 내보내기
-// 서버 함수: team_setup.sql + team_update_rooms.sql 이 먼저 실행되어 있어야 합니다.
+// 수어 팡팡 팀전 - 3단계: 동시 시작 · 단계 타이머 · 단계 넘기기
+// 점수는 아직 0점으로 넘어갑니다. 실제 게임 화면과 점수는 4단계에서 연결합니다.
 (() => {
   'use strict';
 
@@ -11,12 +11,14 @@
   const KEY_NICK = 'sign_pang_team_nick_v1';
   const KEY_REGION = 'sign_pang_team_region_v1';
   const MAX_MEMBERS = 4;
+  const STAGE_SECONDS = 60;
 
   const ERROR_TEXT = {
     no_room: '방을 찾을 수 없어요. 방이 닫혔거나 번호가 틀렸어요.',
     full: '방이 가득 찼어요. (최대 4명)',
     already_started: '이미 시작한 방이에요.',
     bad_nick: '닉네임을 입력해 주세요.',
+    no_region: '지역 이름을 입력해 주세요.',
     need_2: '2명 이상 모여야 시작할 수 있어요.',
     not_host: '방장만 할 수 있는 작업이에요.',
     bad_key: '기기 정보를 만들지 못했어요. 새로고침 후 다시 해 주세요.',
@@ -32,6 +34,8 @@
   let notice = '';
   let busy = false;
   let tick = 0;
+  let clockOffset = 0;      // 서버 시간 - 이 휴대폰 시간 (밀리초)
+  let finishingStage = 0;   // 이 단계의 넘기기를 이미 보냈는지 확인용
   const memberKey = loadMemberKey();
 
   // ---------- 저장소 도우미 (저장이 막혀 있어도 게임이 멈추지 않게) ----------
@@ -55,6 +59,15 @@
       write(KEY_MEMBER, key);
     }
     return key;
+  }
+
+  // ---------- 시간 도우미 ----------
+  // 서버 시간 문자열(마이크로초 포함)을 밀리초 숫자로 바꿉니다.
+  function toMs(text) {
+    return Date.parse(String(text).replace(/(\.\d{3})\d+/, '$1'));
+  }
+  function serverNow() {
+    return Date.now() + clockOffset;
   }
 
   // ---------- 서버 호출 ----------
@@ -103,9 +116,9 @@
   function renderEntry() {
     const nick = el('input', { id: 'team-nick', maxlength: 12, placeholder: '닉네임', autocomplete: 'off', spellcheck: 'false' });
     nick.value = read(KEY_NICK);
-    const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '방 이름 (예: 1모둠)', autocomplete: 'off', spellcheck: 'false' });
     const region = el('input', { id: 'team-region', maxlength: 10, placeholder: '예: 춘천, 서울 강남', autocomplete: 'off', spellcheck: 'false' });
     region.value = read(KEY_REGION);
+    const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '방 이름 (예: 1모둠)', autocomplete: 'off', spellcheck: 'false' });
     const code = el('input', { id: 'team-code', maxlength: 4, inputmode: 'numeric', placeholder: '방 번호 4자리', autocomplete: 'off' });
     const list = el('div', { id: 'room-list', class: 'room-list' });
     listSignature = '';
@@ -114,9 +127,9 @@
       el('p', { class: 'storage-note', text: '2~4명이 각자 휴대폰으로 함께 해요.' }),
       el('label', { for: 'team-nick', text: '내 닉네임' }),
       nick,
-      el('label', { for: 'team-title', text: '방 만들기' }),
       el('label', { for: 'team-region', text: '지역 (필수)' }),
       region,
+      el('label', { for: 'team-title', text: '방 만들기' }),
       title,
       el('button', { class: 'primary wide', type: 'button', text: '방 만들기 (내가 방장)', onclick: createRoom }),
       el('label', { text: '대기 중인 방 (눌러서 들어가기)' }),
@@ -154,39 +167,30 @@
     }
   }
 
-  // ---------- 대기실 ----------
+  // ---------- 대기실 (시작 전) ----------
   function renderRoom(state) {
     const members = state.members || [];
-    const started = state.status !== 'waiting';
-    const canKick = state.me_is_host && !started;
-
     const children = [
       el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
       el('p', { class: 'storage-note', text: '방 번호' }),
       el('p', { class: 'team-code', text: state.code }),
+      el('p', { class: 'storage-note', text: members.length + ' / ' + MAX_MEMBERS + '명 입장' }),
+      el('ul', { class: 'record-list team-members' }, members.map((member) => el('li', {}, [
+        el('strong', { text: member.nickname }),
+        member.is_host ? el('span', { class: 'team-tag', text: '방장' }) : null,
+        member.is_me ? el('span', { class: 'team-tag me', text: '나' }) : null,
+        state.me_is_host && !member.is_me && member.member_key
+          ? el('button', {
+              class: 'quiet team-kick',
+              type: 'button',
+              text: '내보내기',
+              onclick: () => kickMember(member.member_key, member.nickname),
+            })
+          : null,
+      ]))),
     ];
 
-    if (!started) {
-      children.push(el('p', { class: 'storage-note', text: members.length + ' / ' + MAX_MEMBERS + '명 입장' }));
-    }
-
-    children.push(el('ul', { class: 'record-list team-members' }, members.map((member) => el('li', {}, [
-      el('strong', { text: member.nickname }),
-      member.is_host ? el('span', { class: 'team-tag', text: '방장' }) : null,
-      member.is_me ? el('span', { class: 'team-tag me', text: '나' }) : null,
-      canKick && !member.is_me && member.member_key
-        ? el('button', {
-            class: 'quiet team-kick',
-            type: 'button',
-            text: '내보내기',
-            onclick: () => kickMember(member.member_key, member.nickname),
-          })
-        : null,
-    ]))));
-
-    if (started) {
-      children.push(el('p', { class: 'storage-note', text: '방이 시작됐어요. 동시 시작과 게임 화면은 다음 단계에서 연결돼요.' }));
-    } else if (state.me_is_host) {
+    if (state.me_is_host) {
       const ready = members.length >= 2;
       children.push(
         el('button', { class: 'primary wide', type: 'button', disabled: ready ? false : '', text: '시작하기', onclick: startRoom }),
@@ -201,21 +205,65 @@
     body.replaceChildren(...children.filter(Boolean));
   }
 
+  // ---------- 진행 중 (카운트다운 · 단계 타이머) ----------
+  function renderPlaying(state) {
+    const members = state.members || [];
+    body.replaceChildren(...[
+      el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
+      el('p', { class: 'play-stage', id: 'play-stage', text: '' }),
+      el('p', { class: 'play-clock', id: 'play-clock', text: '' }),
+      el('p', { class: 'storage-note', text: '지금은 단계 시간과 넘어가기만 확인해요. 점수는 0점으로 넘어가며, 게임 화면은 4단계에서 연결돼요.' }),
+      el('ul', { class: 'record-list team-members' }, members.map((member) => el('li', {}, [
+        el('strong', { text: member.nickname }),
+        member.is_me ? el('span', { class: 'team-tag me', text: '나' }) : null,
+      ]))),
+      el('button', { class: 'quiet wide', type: 'button', text: '방 나가기', onclick: leaveRoom }),
+      noticeNode(),
+    ].filter(Boolean));
+    updateClock();
+  }
+
+  // ---------- 경기 끝 ----------
+  function renderFinished(state) {
+    const members = state.members || [];
+    const totals = members.map((member) => ({
+      name: member.nickname,
+      total: (member.scores || []).reduce((sum, row) => sum + (row.score || 0), 0),
+    }));
+    const sum = totals.reduce((acc, row) => acc + row.total, 0);
+    const average = totals.length ? Math.round(sum / totals.length) : 0;
+
+    body.replaceChildren(...[
+      el('p', { class: 'team-title', text: (state.region ? '[' + state.region + '] ' : '') + (state.title || '팀전') }),
+      el('p', { class: 'play-stage', text: '경기가 끝났어요' }),
+      el('p', { class: 'result-avg', text: '팀 점수(평균) ' + average + '점' }),
+      el('ul', { class: 'record-list team-members' }, totals.map((row) => el('li', {}, [
+        el('strong', { text: row.name }),
+        el('span', { text: row.total + '점' }),
+      ]))),
+      el('button', { class: 'quiet wide', type: 'button', text: '방 나가기', onclick: leaveRoom }),
+      noticeNode(),
+    ].filter(Boolean));
+  }
+
   function render() {
     if (!roomCode) {
       renderEntry();
       return;
     }
-    if (lastState) {
-      renderRoom(lastState);
+    if (!lastState) {
+      body.replaceChildren(el('p', { class: 'storage-note', text: '방 정보를 불러오는 중이에요...' }));
       return;
     }
-    body.replaceChildren(el('p', { class: 'storage-note', text: '방 정보를 불러오는 중이에요...' }));
+    if (lastState.status === 'playing') renderPlaying(lastState);
+    else if (lastState.status === 'finished') renderFinished(lastState);
+    else renderRoom(lastState);
   }
 
   // ---------- 상태 관리 ----------
   function signatureOf(state) {
-    return JSON.stringify(state.members) + state.status + state.me_is_host + state.title;
+    return JSON.stringify(state.members) + state.status + state.me_is_host + state.title
+      + state.stage + state.stage_start_at;
   }
 
   function applyState(state) {
@@ -228,6 +276,7 @@
     roomCode = '';
     lastState = null;
     lastSignature = '';
+    finishingStage = 0;
     remove(KEY_ROOM);
     notice = message || '';
     render();
@@ -269,7 +318,7 @@
     const regionInput = document.getElementById('team-region');
     const region = regionInput ? regionInput.value.trim() : '';
     if (!region) {
-      notice = '지역 이름을 입력해 주세요.';
+      notice = ERROR_TEXT.no_region;
       render();
       return;
     }
@@ -334,7 +383,49 @@
     });
   }
 
-  // 1초마다 확인합니다. 대기실에서는 방 상태를, 첫 화면에서는 방 목록을 갱신합니다.
+  // 0.2초마다 화면의 숫자만 바꿉니다 (카운트다운, 남은 시간).
+  function updateClock() {
+    const state = lastState;
+    const stageEl = document.getElementById('play-stage');
+    const clockEl = document.getElementById('play-clock');
+    if (!roomCode || !state || state.status !== 'playing' || !stageEl || !clockEl) return;
+
+    const t = toMs(state.stage_start_at) - serverNow();
+    if (t > 0) {
+      // 3, 2, 1, 시작! 순서로 보여 줍니다.
+      const count = Math.max(0, Math.ceil((t - 1000) / 1000));
+      stageEl.textContent = state.stage === 1 ? '곧 시작해요' : state.stage + '단계 준비';
+      clockEl.textContent = count > 0 ? String(count) : '시작!';
+      return;
+    }
+
+    const remaining = Math.ceil((STAGE_SECONDS * 1000 + t) / 1000);
+    stageEl.textContent = state.stage + '단계 진행 중';
+    if (remaining > 0) {
+      clockEl.textContent = '남은 시간 ' + remaining + '초';
+      return;
+    }
+    clockEl.textContent = '단계 마무리 중...';
+    finishStage(state.stage);
+  }
+
+  // 단계 시간이 끝나면 점수를 보내고 다음 단계로 넘깁니다. (지금은 0점)
+  async function finishStage(stage) {
+    if (finishingStage === stage) return;
+    finishingStage = stage;
+    try {
+      await rpc('room_submit', { p_code: roomCode, p_member_key: memberKey, p_stage: stage, p_score: 0, p_solved: 0 });
+    } catch (error) {
+      // 이미 넘어간 단계라면 실패해도 괜찮습니다.
+    }
+    try {
+      applyState(await rpc('room_advance', { p_code: roomCode, p_member_key: memberKey }));
+    } catch (error) {
+      finishingStage = 0; // 다음 확인 때 다시 시도합니다.
+    }
+  }
+
+  // 1초마다 방 상태를 확인하고, 서버 시간과의 차이를 맞춥니다.
   async function refresh() {
     if (busy || teamScreen.hidden) return;
 
@@ -345,7 +436,13 @@
     }
 
     try {
+      const sent = Date.now();
       const state = await rpc('room_state', { p_code: roomCode, p_member_key: memberKey });
+      const received = Date.now();
+      if (state.server_now) {
+        clockOffset = toMs(state.server_now) - (sent + received) / 2;
+      }
+
       if (!state.me_in_room) {
         forgetRoom('이 기기는 방에 없어요. 방장이 내보냈거나 방을 나간 상태예요.');
         return;
@@ -372,4 +469,5 @@
 
   document.getElementById('team-btn').addEventListener('click', openTeam);
   setInterval(refresh, 1000);
+  setInterval(updateClock, 200);
 })();
