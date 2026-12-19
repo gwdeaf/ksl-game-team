@@ -19,10 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="game.css?v=27">
-  <link rel="stylesheet" href="team.css?v=1">
   <script src="ranking.js?v=9" defer></script>
   <script src="game.js?v=34" defer></script>
-  <script src="team.js?v=4" defer></script>
 </head>
 <body>
 <main class="app">
@@ -36,7 +34,6 @@
         <h1 tabindex="-1">수어 <span>팡팡!</span></h1>
         <p>정답 수어 풍선을<br class="mobile-break"> 찾아 터뜨려요!</p>
         <button class="primary" id="start" type="button">게임 시작 <span aria-hidden="true">▶</span></button>
-        <button class="outline" id="team-btn" type="button"><span aria-hidden="true">👥</span> 팀전 (2~4명)</button>
       </div>
       <div class="hero-art" aria-hidden="true">
         <span class="art-star star-top">✦</span><span class="art-star star-bottom">✧</span><span class="art-dot"></span>
@@ -144,10 +141,6 @@
     <header class="page-top"><button class="quiet" data-home type="button">홈</button><h2 tabindex="-1">수어 숫자 학습</h2></header>
     <p class="storage-note">카드를 누르면 숫자 수어를 크게 볼 수 있어요.</p>
     <div id="learn-grid" class="learn-grid"></div>
-  </section>
-  <section id="team" class="screen" hidden aria-label="팀전">
-    <header class="page-top"><button class="quiet" data-home type="button">홈</button><h2 tabindex="-1">팀전</h2></header>
-    <div id="team-body"></div>
   </section>
   <p id="storage-alert" class="storage-alert" role="status" hidden>브라우저에 기록을 저장할 수 없어요. 이 페이지를 닫으면 이번 기록이 사라질 수 있어요.</p>
   <footer class="site-footer">강원특별자치도수어문화원</footer>
