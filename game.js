@@ -165,7 +165,7 @@ function renderHome() {
   if (!hasNickname(records)) startLabel = '닉네임 설정하고 시작';
   else if (challenge?.status === 'active') startLabel = '이어서 하기';
   else if (challenge) startLabel = '1단계부터 다시 도전';
-  $('start').firstChild.nodeValue = startLabel + ' ';
+  $('start-hint').textContent = startLabel;
 
   const stageButtons = STAGES.map((stage, index) => {
     const button = document.createElement('button');
@@ -225,6 +225,60 @@ function renderRecords() {
   renderHistory(player.attempts, 15);
 }
 
+// 개인전 순위: 처음에는 5위까지만 보이고, 전체보기 버튼으로 모두 펼칩니다.
+let personalRows = [];
+let personalFastest = null;
+let personalShowAll = false;
+const PERSONAL_RANK_PREVIEW = 5;
+
+// 시상대: 1위는 가운데, 2위는 왼쪽, 3위는 오른쪽에 놓습니다.
+function renderPodium(top3) {
+  const podium = $('rank-podium');
+  if (!top3.length) {
+    podium.replaceChildren();
+    podium.hidden = true;
+    return;
+  }
+  const slot = (row, place) => {
+    const col = document.createElement('div');
+    col.className = 'podium-slot place-' + place;
+    const name = document.createElement('p');
+    name.className = 'podium-name';
+    name.textContent = row.nickname;
+    const score = document.createElement('p');
+    score.className = 'podium-score';
+    score.textContent = row.total + '점';
+    col.append(name, score);
+    if (row === personalFastest) {
+      const fast = document.createElement('p');
+      fast.className = 'podium-fast';
+      fast.textContent = '⚡ 가장 빠름';
+      col.append(fast);
+    }
+    const block = document.createElement('div');
+    block.className = 'podium-block';
+    block.textContent = place + '위';
+    col.append(block);
+    return col;
+  };
+  podium.replaceChildren(...[2, 1, 3].map((place) => top3[place - 1] ? slot(top3[place - 1], place) : null).filter(Boolean));
+  podium.hidden = false;
+}
+
+function drawPersonalRank() {
+  const list = $('rank-list');
+  const more = $('rank-more');
+  const shown = personalShowAll ? personalRows : personalRows.slice(0, PERSONAL_RANK_PREVIEW);
+  renderPodium(personalRows.slice(0, 3));
+  list.replaceChildren(...shown.slice(3).map((row, index) => rankRow(row, index + 3, row === personalFastest)));
+  more.hidden = personalRows.length <= PERSONAL_RANK_PREVIEW;
+  more.textContent = personalShowAll ? '접기' : '20위까지 보기';
+  more.onclick = () => {
+    personalShowAll = !personalShowAll;
+    drawPersonalRank();
+  };
+}
+
 async function renderRanking() {
   const list = $('rank-list');
   const status = $('rank-status');
@@ -242,25 +296,26 @@ async function renderRanking() {
     const fastest = rows.reduce((best, row) => (
       row.cleared === 5 && row.time_ms != null && (!best || row.time_ms < best.time_ms) ? row : best
     ), null);
-    list.replaceChildren(...rows.map((row, index) => rankRow(row, index, row === fastest)));
+    personalRows = rows;
+    personalFastest = fastest;
+    drawPersonalRank();
     status.textContent = rows.length ? '' : '아직 등록된 순위가 없어요.';
   } catch {
     list.replaceChildren();
+    $('rank-more').hidden = true;
+    renderPodium([]);
     $('rank-stats').textContent = '';
     status.textContent = '순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
   }
 }
 
-// 순위표 한 줄: 1~3등은 메달 색, 단계는 ● 점으로 표시
+// 순위표 한 줄: 4위 이하만 목록에 나오고, 걸린 시간을 작게 보여 줍니다.
 function rankRow(row, index, isFastest) {
-  const medals = ['🥇', '🥈', '🥉'];
   const item = document.createElement('li');
-  if (index < 3) item.className = 'medal-' + (index + 1);
   const left = document.createElement('span');
-  const cleared = Math.min(5, Math.max(0, row.cleared || 0));
   const dots = document.createElement('small');
   const score = document.createElement('strong');
-  left.textContent = (index < 3 ? medals[index] + ' ' : '') + (index + 1) + '위 ' + row.nickname;
+  left.textContent = (index + 1) + '위 ' + row.nickname;
   if (isFastest) {
     const badge = document.createElement('em');
     badge.className = 'fast-badge';
@@ -268,7 +323,7 @@ function rankRow(row, index, isFastest) {
     left.append(badge);
   }
   dots.className = 'progress-dots';
-  dots.textContent = '●'.repeat(cleared) + '○'.repeat(5 - cleared) + ' · ' + formatTime(row.time_ms);
+  dots.textContent = formatTime(row.time_ms);
   left.append(dots);
   score.textContent = row.total + '점';
   item.append(left, score);
