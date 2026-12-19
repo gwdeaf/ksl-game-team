@@ -188,3 +188,54 @@
 .hero-copy .mode-card.team {
   background: linear-gradient(135deg, #cdeeff, #dcd0ff) !important;
 }
+
+.podium[hidden] {
+  display: none;
+}
+
+.podium {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: end;
+  margin: 8px 0 12px;
+}
+
+.podium-slot {
+  text-align: center;
+  min-width: 0;
+  color: #3b2a6b;
+}
+
+.podium-name {
+  margin: 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium-score {
+  margin: 0 0 2px;
+  font-size: 0.85rem;
+  color: #4d4468;
+}
+
+.podium-fast {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  color: #4d4468;
+}
+
+.podium-block {
+  border-radius: 10px 10px 0 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  font-weight: 700;
+}
+
+.place-1 .podium-block { height: 120px; background: #ffe7a8; font-size: 1.2rem; }
+.place-2 .podium-block { height: 90px; background: #e4e4f0; font-size: 1.05rem; }
+.place-3 .podium-block { height: 70px; background: #ffd6c2; font-size: 1rem; }
