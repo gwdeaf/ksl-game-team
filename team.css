@@ -1,0 +1,84 @@
+/* 팀전 화면 (2단계) */
+#team-btn {
+  margin-top: 10px;
+}
+
+#team-body {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+  margin: 12px auto 0;
+}
+
+#team-body label {
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+#team-body input {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 10px 12px;
+  border: 2px solid #d9cfe9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+#team-body .storage-note {
+  margin: 0;
+}
+
+.team-code {
+  margin: 4px 0;
+  font-size: 3rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: #5b3fb4;
+}
+
+.team-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffe9a8;
+  font-size: 0.8rem;
+}
+
+.team-tag.me {
+  background: #cdeeff;
+}
+
+.team-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.room-list {
+  display: grid;
+  gap: 8px;
+}
+
+.room-card {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.room-card span {
+  font-size: 0.9rem;
+  color: #4d4468;
+}
+
+.team-kick {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+}
