@@ -33,6 +33,7 @@
   let lastSignature = '';
   let listSignature = '';
   let notice = '';
+  let entryMode = ''; // 첫 화면에서 고른 것: '' | 'make'(방 만들기) | 'join'(방 들어가기)
   let busy = false;
   let tick = 0;
   let rankTick = 0;
@@ -117,26 +118,59 @@
   }
 
   // ---------- 첫 화면: 방 만들기 · 대기 중인 방 목록 · 번호로 들어가기 ----------
+  // 첫 화면: 닉네임을 먼저 쓰고, 큰 버튼으로 "방 만들기" 또는 "방 들어가기"를 고릅니다.
+  // 1단계: 닉네임만 보입니다. 저장된 닉네임이 있으면 칸에 미리 적혀 있습니다.
+  // 2단계: 닉네임을 확인한 뒤 "방 만들기" 또는 "방 들어가기"를 고릅니다.
+  function nextFromNick() {
+    const nick = currentNick();
+    if (!nick) return askNick();
+    entryMode = 'choose';
+    renderEntry();
+  }
+
   function renderEntry() {
-    const nick = el('input', { id: 'team-nick', maxlength: 12, placeholder: '닉네임', autocomplete: 'off', spellcheck: 'false' });
-    nick.value = read(KEY_NICK);
     const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '예: 춘천-1팀', autocomplete: 'off', spellcheck: 'false' });
     const code = el('input', { id: 'team-code', maxlength: 4, inputmode: 'numeric', placeholder: '방 번호 4자리', autocomplete: 'off' });
     const list = el('div', { id: 'room-list', class: 'room-list' });
     listSignature = '';
 
+    if (!entryMode) {
+      const nick = el('input', { id: 'team-nick', maxlength: 12, placeholder: '닉네임', autocomplete: 'off', spellcheck: 'false' });
+      nick.value = read(KEY_NICK);
+      body.replaceChildren(...[
+        el('p', { class: 'storage-note', text: '2~4명이 각자 휴대폰으로 함께 해요.' }),
+        el('label', { for: 'team-nick', text: '내 닉네임' }),
+        nick,
+        el('button', { class: 'primary wide', type: 'button', text: '다음', onclick: nextFromNick }),
+        noticeNode(),
+      ].filter(Boolean));
+      return;
+    }
+
+    const makeMode = entryMode === 'make';
+    const joinMode = entryMode === 'join';
     body.replaceChildren(...[
       el('p', { class: 'storage-note', text: '2~4명이 각자 휴대폰으로 함께 해요.' }),
-      el('label', { for: 'team-nick', text: '내 닉네임' }),
-      nick,
-      el('label', { for: 'team-title', text: '방 이름 (지역-팀명)' }),
-      title,
-      el('button', { class: 'primary wide', type: 'button', text: '방 만들기 (내가 방장)', onclick: createRoom }),
-      el('label', { text: '대기 중인 방 (눌러서 들어가기)' }),
-      list,
-      el('label', { for: 'team-code', text: '방 번호로 들어가기' }),
-      code,
-      el('button', { class: 'outline wide', type: 'button', text: '방 번호로 들어가기', onclick: joinByTyped }),
+      el('div', { class: 'nick-row' }, [
+        el('span', { text: '닉네임: ' + (read(KEY_NICK) || '') }),
+        el('button', { class: 'quiet', type: 'button', text: '닉네임 바꾸기', onclick: () => { entryMode = ''; notice = ''; renderEntry(); } }),
+      ]),
+      el('div', { class: 'entry-choice' }, [
+        el('button', { class: 'primary entry-big' + (makeMode ? ' on' : ''), type: 'button', text: '방 만들기', onclick: () => { entryMode = 'make'; renderEntry(); } }),
+        el('button', { class: 'primary entry-big' + (joinMode ? ' on' : ''), type: 'button', text: '방 들어가기', onclick: () => { entryMode = 'join'; renderEntry(); } }),
+      ]),
+      makeMode ? el('div', { class: 'entry-panel' }, [
+        el('label', { for: 'team-title', text: '방 이름 (지역-팀명)' }),
+        title,
+        el('button', { class: 'primary wide', type: 'button', text: '방 만들기 (내가 방장)', onclick: createRoom }),
+      ]) : null,
+      joinMode ? el('div', { class: 'entry-panel' }, [
+        el('label', { text: '열린 방 (눌러서 들어가기)' }),
+        list,
+        el('label', { for: 'team-code', text: '방 번호로 들어가기' }),
+        code,
+        el('button', { class: 'outline wide', type: 'button', text: '방 번호로 들어가기', onclick: joinByTyped }),
+      ]) : null,
       noticeNode(),
     ].filter(Boolean));
     refreshList();
@@ -396,7 +430,7 @@
   // ---------- 동작 ----------
   function currentNick() {
     const input = document.getElementById('team-nick');
-    const value = input ? input.value.trim() : '';
+    const value = input ? input.value.trim() : String(read(KEY_NICK) || '').trim();
     if (value) write(KEY_NICK, value);
     return value;
   }
