@@ -194,6 +194,39 @@ body {
   flex-direction: column;
 }
 
+.entry-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.entry-big {
+  min-height: 96px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  border-radius: 16px;
+}
+
+.entry-big.on {
+  outline: 3px solid #6b4fbb;
+  outline-offset: 2px;
+}
+
+.entry-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.nick-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-weight: 700;
+}
+
 main.app {
   flex: 1 0 auto;
 }
