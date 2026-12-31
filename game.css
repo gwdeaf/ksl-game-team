@@ -319,3 +319,6 @@ dialog input { display: block; width: 100%; min-height: 45px; border: 1px solid 
 body { font-family: var(--play-font); font-weight: 700; }
 h1, h2, h3, .hero h1 { font-family: "Do Hyeon", "Noto Sans KR", sans-serif; font-weight: 400; }
 .mode-card, .mode-card strong, .mode-card span { font-family: "Cute Font", "Noto Sans KR", sans-serif !important; font-weight: 400 !important; }
+/* 큐트 폰트는 글자가 작게 나와서 크기를 키웁니다 */
+.mode-card strong { font-size: 2.3rem !important; line-height: 1.1; white-space: nowrap; }
+.mode-card span { font-size: clamp(1.3rem, 5.4vw, 1.6rem) !important; line-height: 1.15 !important; }
