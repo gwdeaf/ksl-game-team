@@ -23,6 +23,7 @@
     need_2: '2명 이상 모여야 시작할 수 있어요.',
     not_host: '방장만 할 수 있는 작업이에요.',
     bad_key: '기기 정보를 만들지 못했어요. 새로고침 후 다시 해 주세요.',
+    dup_title: '같은 이름의 방이 이미 있어요. 다른 이름으로 만들어 주세요.',
   };
 
   const body = document.getElementById('team-body');
@@ -130,7 +131,6 @@
 
   function renderEntry() {
     const title = el('input', { id: 'team-title', maxlength: 20, placeholder: '예: 춘천-1팀', autocomplete: 'off', spellcheck: 'false' });
-    const code = el('input', { id: 'team-code', maxlength: 4, inputmode: 'numeric', placeholder: '방 번호 4자리', autocomplete: 'off' });
     const list = el('div', { id: 'room-list', class: 'room-list' });
     listSignature = '';
 
@@ -167,9 +167,6 @@
       joinMode ? el('div', { class: 'entry-panel' }, [
         el('label', { text: '열린 방 (눌러서 들어가기)' }),
         list,
-        el('label', { for: 'team-code', text: '방 번호로 들어가기' }),
-        code,
-        el('button', { class: 'outline wide', type: 'button', text: '방 번호로 들어가기', onclick: joinByTyped }),
       ]) : null,
       noticeNode(),
     ].filter(Boolean));
@@ -183,6 +180,34 @@
     ]);
   }
 
+  // 방 목록: 처음에는 10개만 보이고, "더 보기"로 나머지를 펼칩니다.
+  let roomsCache = [];
+  let roomListFull = false;
+  const ROOM_LIST_PREVIEW = 10;
+
+  function drawRoomList() {
+    const box = document.getElementById('room-list');
+    if (!box) return;
+    if (!roomsCache.length) {
+      box.replaceChildren(el('p', { class: 'storage-note', text: '지금 열린 방이 없어요. 방을 만들어 보세요.' }));
+      return;
+    }
+    const shown = roomListFull ? roomsCache : roomsCache.slice(0, ROOM_LIST_PREVIEW);
+    const nodes = shown.map(roomButton);
+    if (roomsCache.length > ROOM_LIST_PREVIEW) {
+      nodes.push(el('button', {
+        class: 'quiet wide',
+        type: 'button',
+        text: roomListFull ? '접기' : '더 보기 (' + (roomsCache.length - ROOM_LIST_PREVIEW) + '개 더)',
+        onclick: () => {
+          roomListFull = !roomListFull;
+          drawRoomList();
+        },
+      }));
+    }
+    box.replaceChildren(...nodes);
+  }
+
   async function refreshList() {
     const box = document.getElementById('room-list');
     if (!box) return;
@@ -191,11 +216,8 @@
       const signature = JSON.stringify(rooms);
       if (signature === listSignature) return;
       listSignature = signature;
-      if (!rooms.length) {
-        box.replaceChildren(el('p', { class: 'storage-note', text: '지금 열린 방이 없어요. 방을 만들어 보세요.' }));
-      } else {
-        box.replaceChildren(...rooms.map(roomButton));
-      }
+      roomsCache = rooms;
+      drawRoomList();
     } catch (error) {
       // 목록을 못 가져와도 방 만들기는 쓸 수 있으니 조용히 넘어갑니다.
     }
@@ -603,6 +625,8 @@
     }
 
     try {
+      // 활동 표시: 방에 있다는 신호를 보냅니다. 실패해도 게임은 계속됩니다.
+      rpc('room_ping', { p_code: roomCode, p_member_key: memberKey }).catch(() => {});
       const sent = Date.now();
       const state = await rpc('room_state', { p_code: roomCode, p_member_key: memberKey });
       const received = Date.now();
@@ -659,7 +683,7 @@
         el('span', { class: 'podium-score', text: row.avg + '점' }),
       ]),
     ]);
-    podium.replaceChildren(...[2, 1, 3].map((place) => (top3[place - 1] ? slot(top3[place - 1], place) : null)).filter(Boolean));
+    podium.replaceChildren(...[1, 2, 3].map((place) => (top3[place - 1] ? slot(top3[place - 1], place) : null)).filter(Boolean));
     podium.hidden = false;
   }
 
