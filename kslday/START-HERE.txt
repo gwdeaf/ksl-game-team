@@ -1,0 +1,10 @@
+2027 한국수어의 날 — Vercel 배포용
+
+1. README.md를 열어 배포 순서를 확인합니다.
+2. Supabase에서 schema.sql을 실행하고 운영자 계정을 생성합니다.
+3. GitHub 새 저장소에 압축을 푼 파일들을 올립니다.
+4. Vercel에서 GitHub 저장소를 Import하고 환경변수 4개를 입력합니다.
+5. Deploy 후 공개 페이지와 /report에서 참여 실적을 확인합니다.
+
+실제 API 키와 비밀번호는 포함되지 않았으며, GitHub에 올리면 안 됩니다.
+기존 ChatGPT Sites의 파일과 운영 중 사이트는 그대로 유지됩니다.
