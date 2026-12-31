@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="game.css?v=27">
   <link rel="stylesheet" href="team.css?v=12">
-  <script src="ranking.js?v=9" defer></script>
-  <script src="game.js?v=41" defer></script>
-  <script src="team.js?v=20" defer></script>
+  <script src="ranking.js?v=10" defer></script>
+  <script src="game.js?v=42" defer></script>
+  <script src="team.js?v=23" defer></script>
 </head>
 <body>
 <main class="app">
@@ -205,6 +205,9 @@
   <form id="profile-form">
     <label for="nickname">닉네임</label>
     <input id="nickname" maxlength="12" placeholder="닉네임을 입력하세요" autocomplete="off" spellcheck="false" required autofocus>
+    <label for="phone">휴대전화 번호 (선택)</label>
+    <input id="phone" type="tel" inputmode="numeric" maxlength="13" placeholder="예: 010-1234-5678" autocomplete="off">
+    <p class="storage-note">순위에 들면 선물을 보내기 위해서만 쓰여요. 입력하지 않아도 게임은 할 수 있어요.</p>
     <div id="saved-profiles" class="saved-profiles"></div>
     <div class="dialog-actions">
       <button class="outline" id="cancel-profile" type="button">취소</button>
