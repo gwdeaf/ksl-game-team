@@ -313,3 +313,9 @@ dialog input { display: block; width: 100%; min-height: 45px; border: 1px solid 
 .rank-pop-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: 12px; background: #f6f0ff; }
 .rank-pop-card .wide { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .rank-pop-card { animation: none; } }
+
+/* 글씨체: 제목은 도현체, 설명과 기록은 본고딕 볼드, 개인전 시작 버튼은 큐트 폰트 */
+:root { --play-font: "Noto Sans KR", system-ui, sans-serif; }
+body { font-family: var(--play-font); font-weight: 700; }
+h1, h2, h3, .hero h1 { font-family: "Do Hyeon", "Noto Sans KR", sans-serif; font-weight: 400; }
+.mode-card, .mode-card strong, .mode-card span { font-family: "Cute Font", "Noto Sans KR", sans-serif !important; font-weight: 400 !important; }
