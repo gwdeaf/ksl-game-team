@@ -997,8 +997,9 @@ $('settings-reset').addEventListener('click', async () => {
     const ok = await ranking.reset(adminPin);
     $('settings-status').textContent = ok ? '순위 기록을 모두 지웠어요.' : 'PIN이 맞지 않아요. 다시 입력해 주세요.';
     if (ok) renderRanking();
-  } catch {
-    $('settings-status').textContent = '초기화하지 못했어요. 인터넷을 확인해 주세요.';
+  } catch (error) {
+    // 오류 내용을 함께 보여 줘서 원인을 확인할 수 있게 합니다
+    $('settings-status').textContent = '초기화하지 못했어요. 인터넷을 확인해 주세요. (' + error.message + ')';
   }
 });
 $('rank-pop-ranking').addEventListener('click', () => { $('rank-pop').hidden = true; show('rank'); });
