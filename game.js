@@ -231,7 +231,7 @@ let personalFastest = null;
 let personalShowAll = false;
 const PERSONAL_RANK_PREVIEW = 3;
 
-// 시상대: 1위는 가운데, 2위는 왼쪽, 3위는 오른쪽에 놓습니다.
+// 시상대: 왼쪽부터 1위, 2위, 3위 순서로 놓습니다.
 function renderPodium(top3) {
   const podium = $('rank-podium');
   if (!top3.length) {
@@ -266,7 +266,7 @@ function renderPodium(top3) {
     col.append(block);
     return col;
   };
-  podium.replaceChildren(...[2, 1, 3].map((place) => top3[place - 1] ? slot(top3[place - 1], place) : null).filter(Boolean));
+  podium.replaceChildren(...[1, 2, 3].map((place) => top3[place - 1] ? slot(top3[place - 1], place) : null).filter(Boolean));
   podium.hidden = false;
 }
 
@@ -362,7 +362,26 @@ function renderHistory(attempts, count) {
   }
 }
 
-async function switchPlayer(name) {
+const PHONE_KEY = 'sign_pang_phone_v1';
+
+function readPhones() {
+  try {
+    return JSON.parse(localStorage.getItem(PHONE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function cleanPhone(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+// 한국 휴대전화 번호 (010, 011, 016~019)
+function validPhone(value) {
+  return /^01[016789]\d{7,8}$/.test(cleanPhone(value));
+}
+
+async function switchPlayer(name, phone = '') {
   const nickname = name.trim().slice(0, 12);
   if (!nickname) {
     $('nickname').setCustomValidity('닉네임을 입력해 주세요.');
@@ -373,6 +392,12 @@ async function switchPlayer(name) {
     $('nickname').setCustomValidity('이미 다른 기기에서 쓰는 닉네임이에요. 다른 닉네임을 입력해 주세요.');
     $('nickname').reportValidity();
     return;
+  }
+  if (phone) {
+    const phones = readPhones();
+    phones[nickname] = cleanPhone(phone);
+    try { localStorage.setItem(PHONE_KEY, JSON.stringify(phones)); } catch {}
+    ranking.saveContact(nickname, phone); // 실패해도 게임은 계속 됩니다
   }
   const records = readStore();
   records.selected = nickname;
@@ -390,6 +415,8 @@ function openProfiles(starting = false) {
   $('save-profile').textContent = starting ? '게임 시작' : '선택하기';
   $('nickname').setCustomValidity('');
   $('nickname').value = hasNickname(records) ? records.selected : '';
+  $('phone').setCustomValidity('');
+  $('phone').value = readPhones()[$('nickname').value] ?? '';
   const names = Object.keys(records.players).map(key => key.slice(7));
   $('saved-profiles').replaceChildren(...names.map(name => {
     const button = document.createElement('button');
@@ -979,9 +1006,16 @@ $('rank-pop-records-btn').addEventListener('click', () => { $('rank-pop').hidden
 $('profile-btn').addEventListener('click', () => openProfiles());
 $('cancel-profile').addEventListener('click', () => $('profile-dialog').close());
 $('nickname').addEventListener('input', event => event.target.setCustomValidity(''));
+$('phone').addEventListener('input', event => event.target.setCustomValidity(''));
 $('profile-form').addEventListener('submit', event => {
   event.preventDefault();
-  switchPlayer($('nickname').value);
+  const phone = $('phone').value.trim();
+  if (phone && !validPhone(phone)) {
+    $('phone').setCustomValidity('휴대전화 번호를 정확히 입력해 주세요. 예: 010-1234-5678 (비워 두어도 돼요)');
+    $('phone').reportValidity();
+    return;
+  }
+  switchPlayer($('nickname').value, phone);
 });
 for (const button of document.querySelectorAll('[data-home]')) {
   button.addEventListener('click', () => show('home'));
