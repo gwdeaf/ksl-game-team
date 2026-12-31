@@ -41,12 +41,13 @@ async function load(){
  if(recent.length)html+='<section id="bars"><h2>일별 추이</h2><small>기록이 있는 최근 14일 이내 · 방문자(초록) / 참여자(노랑)</small>'+recent.map(x=>'<div>'+x.day.slice(5)+'<span><i style="width:'+100*x.visitors/max+'%"></i><i style="width:'+100*x.players/max+'%"></i></span>'+x.visitors+' / '+x.players+'</div>').join('')+'</section>'
  html+=table('활동별 참여와 완료',['활동','참여 인원','도전 횟수','완료 인원','완료 횟수','평균 점수','평균 탈출(초)'],Object.entries({ox:'OX 퀴즈',match:'카드 짝맞추기',scene:'농문화 상황 퀴즈',lab:'수어 연구소 탈출'}).map(([k,n])=>{let s=get('start',k),f=get('finish',k);return [n,s.users,s.hits,f.users,f.hits,k==='lab'?'–':f.score,k==='lab'?f.seconds:'–']}))
  html+=table('화면별 조회 및 외부 이동',['화면','인원','횟수'],Object.entries({home:'홈',learn:'한국수어의 날과 한국수어',culture:'농인과 농문화',daily:'오늘의 수어',games:'복습 퀴즈',mine:'내 기록',external:'수어 숫자 게임 이동 클릭'}).map(([k,n])=>{let x=k==='external'?get(k):get('view',k);return [n,x.users,x.hits]}))
- html+=table('오늘의 수어 학습 완료',['영상','완료 인원'],['만나고 헤어질 때','고마울 때','반가울 때','미안할 때','이름 소개','수어를 아는지 물어볼 때','보이는 박수'].map((n,j)=>['2/'+(j+1)+' '+n,get('lesson',String(j+1)).users]))
+ html+=table('오늘의 수어 학습 완료',['영상','완료 인원'],['만나고 헤어질 때','고마울 때','반가울 때','미안할 때','이름 소개','수어를 아는지 물어볼 때','보이는 박수'].map((n,j)=>[md(j+1)+' '+n,get('lesson',String(j+1)).users]))
  html+=table('일자별 실적',['날짜',...labels],days.map(x=>[x.day,...row(x)]))
  $('result').innerHTML=html;$('status').textContent=a+' ~ '+b+' · 한국 시간 기준 · '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul'})+' 갱신';$('csv').disabled=false
  }catch(e){if(i===serial)$('status').textContent=e.message}
 }
 function range(a,b){$('from').value=a;$('to').value=b;load()}
+const md=d=>{const t=new Date(Date.UTC(2027,0,30+d));return (t.getUTCMonth()+1)+'/'+t.getUTCDate()};
 $('today').onclick=()=>range(kst(),kst());$('week').onclick=()=>range('2027-01-31','2027-02-06');$('all').onclick=()=>range('2026-12-24',kst())
 $('filters').onsubmit=e=>{e.preventDefault();load()}
 $('print').onclick=()=>window.print()
