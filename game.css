@@ -8,7 +8,7 @@
   --violet: #5934b3;
   --line: #dfd6ed;
   --yellow: #ffdc67;
-  --play-font: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --play-font: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   font-family: var(--play-font);
 }
 
